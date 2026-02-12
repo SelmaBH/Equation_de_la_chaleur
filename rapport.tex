@@ -1,0 +1,814 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage{graphicx}
+\usepackage{geometry}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{placeins}
+\geometry{margin=1in}
+\usepackage{titlesec}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\title{\textbf{Rapport de projet de Programmation avancée}}
+\author{\textbf{Selma BELMEHEL | Safa AGOURAM}}
+\date{}
+
+\begin{document}
+
+\maketitle
+\begin{center}
+\textbf{Simulation de l'évolution de la température dans différents matériaux}
+\end{center}
+
+\vspace{1cm}
+\begin{center}
+\textbf{- Encadré par Vincent TORRI -}
+\end{center}
+
+\vspace{1cm}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{logo_ensiie.png}
+\end{figure}
+
+\vspace{9cm}
+\begin{flushleft}
+Filière : formation initiale ENSIIE, 2ème année \hfill Année scolaire 2025/2026
+\end{flushleft}
+
+\newpage
+\tableofcontents
+
+\newpage
+\section{Introduction}
+Ce projet a pour objectif de simuler numériquement l’équation de la chaleur en une et deux dimensions, en utilisant le langage C++. Il s’inscrit dans le cadre de l’unité d’enseignement PRAP et vise à mettre en œuvre des méthodes numériques pour résoudre des équations aux dérivées partielles issues de la physique.
+
+L’équation de la chaleur est un modèle fondamental permettant de décrire la diffusion thermique au sein d’un matériau. Dans ce projet, elle est étudiée dans deux configurations géométriques distinctes : une barre unidimensionnelle et une plaque bidimensionnelle. La résolution est effectuée à l’aide d’un schéma aux différences finies implicite, garantissant la stabilité numérique du calcul, même pour des pas de temps relativement grands.
+
+L’objectif principal de ce projet est double. D’une part, il s’agit de développer un solveur numérique fiable pour l’équation de la chaleur, capable de prendre en compte des conditions aux limites de Dirichlet et de Neumann ainsi que des sources de chaleur internes. D’autre part, le projet vise à comparer l’influence des propriétés thermiques de différents matériaux (cuivre, fer, verre et polystyrène) sur la diffusion de la température.
+
+Afin de répondre à ces objectifs, le programme a été conçu de manière modulaire et orientée objet. Le code est structuré autour de plusieurs classes distinctes, telles que les solveurs numériques (\texttt{Solver1D}, \texttt{Solver2D}), les sources de chaleur (\texttt{Source1D}, \texttt{Source2D}), la description des matériaux (\texttt{Material}) ainsi que les classes de visualisation (\texttt{Viewer1D}, \texttt{Viewer2D}). Cette organisation facilite la lisibilité, la maintenance du code et son extension.
+
+Enfin, les résultats numériques sont visualisés à l’aide de la bibliothèque SDL, permettant d’observer l’évolution temporelle de la température dans la barre et la plaque. Cette visualisation constitue un outil essentiel pour interpréter les résultats et analyser qualitativement le comportement thermique des différents matériaux étudiés.
+
+
+\section{Modèle physique}
+
+Le phénomène étudié dans ce projet est la diffusion thermique au sein d’un matériau solide. Cette diffusion est décrite par l’équation de la chaleur, qui modélise l’évolution temporelle de la température sous l’effet de la conduction et de sources internes de chaleur.
+
+\subsection{Équation de la chaleur}
+
+L’équation de la chaleur considérée s’écrit :
+\[
+\frac{\partial u}{\partial t}
+= \frac{\lambda}{\rho c} \Delta u + \frac{F}{\rho c}
+\]
+
+où \(u\) est la température (en Kelvin), \(\lambda\) la conductivité thermique du matériau (en W.m-1.K-1), \(\rho\) la masse volumique (en kg.m-3), \(c\) la capacité thermique massique (en J.kg-1.K-1) et \(F\) une source de chaleur volumique.
+Le terme \(\alpha = \frac{\lambda}{\rho c}\) est appelé diffusivité thermique. Il caractérise la vitesse de propagation de la chaleur dans le matériau.
+
+\subsection{Géométries étudiées}
+
+Deux configurations géométriques sont étudiées dans ce projet.
+
+\subsubsection{Barre unidimensionnelle (1D)}
+
+La première configuration correspond à une barre de longueur \(L\), supposée suffisamment fine pour que la température ne dépende que d’une seule variable spatiale \(x\). Le champ de température est donc noté \(u(x,t)\).
+
+Cette configuration permet une première analyse simple de la diffusion thermique et constitue un cas test pour la validation du schéma numérique.
+
+\subsubsection{Plaque bidimensionnelle (2D)}
+
+La seconde configuration est une plaque carrée de côté \(L\), dans laquelle la température dépend de deux variables spatiales \(x\) et \(y\), soit \(u(x,y,t)\).
+
+Cette configuration permet d’observer des phénomènes de diffusion plus complexes et de visualiser la propagation de la chaleur dans le plan.
+
+\subsection{Conditions initiales}
+
+Dans les deux configurations, la température initiale du matériau est supposée uniforme :
+\[
+u(x,0) = u_0
+\]
+
+Cette hypothèse correspond à un matériau initialement à l’équilibre thermique avant l’activation des sources de chaleur.
+
+\subsection{Conditions aux limites}
+
+Pour la barre unidimensionnelle :
+
+\begin{itemize}
+\item une condition de Dirichlet est imposée à une extrémité, correspondant à une température fixée,
+
+\item une condition de Neumann est imposée à l’autre extrémité, correspondant à un bord isolé thermiquement.\\
+\end{itemize}
+
+
+Physiquement, cela signifie qu’un côté de la barre est maintenu à température constante, tandis que l’autre n’échange pas de chaleur avec l’extérieur.\\
+
+
+
+Pour la plaque bidimensionnelle :
+
+\begin{itemize}
+\item certains bords sont soumis à des conditions de Dirichlet (température imposée),
+
+\item les autres bords sont soumis à des conditions de Neumann (flux nul).\\
+\end{itemize}
+
+Cette combinaison permet de modéliser une plaque partiellement isolée et partiellement en contact avec un environnement thermique.
+
+\subsection{Sources de chaleur internes}
+
+Afin d’étudier l’effet de sources internes, des fonctions de source \(F\) sont introduites dans le domaine.
+
+En 1D, la source est localisée sur deux intervalles de la barre, avec des intensités différentes.
+En 2D, la source est répartie sur quatre zones carrées distinctes de la plaque.
+
+Ces sources permettent de créer des zones de surchauffe locales et d’observer leur diffusion progressive dans le matériau.
+
+Afin d’illustrer la géométrie des domaines étudiés ainsi que la localisation
+des sources de chaleur, des visualisations représentatives sont présentées ci-dessous.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{barre1D.png}
+  \caption{Illustration de la barre unidimensionnelle et des zones de source de chaleur.}
+  \label{fig:barre1d_modele}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{plaque2D.png}
+  \caption{Illustration de la plaque bidimensionnelle et de la répartition des sources de chaleur.}
+  \label{fig:plaque2d_modele}
+\end{figure}
+
+
+La Figure~\ref{fig:barre1d_modele} illustre la localisation des sources de chaleur
+dans le cas unidimensionnel, tandis que la Figure~\ref{fig:plaque2d_modele}
+présente la répartition des sources dans la configuration bidimensionnelle.
+
+
+
+
+
+\newpage
+\section{Méthode numérique}
+
+La résolution analytique de l’équation de la chaleur n’est possible que dans des cas très simples. Pour des géométries plus générales et en présence de sources internes, il est nécessaire de recourir à une méthode numérique. Dans ce projet, l’équation de la chaleur est résolue à l’aide d’une méthode aux différences finies, associée à un schéma temporel implicite.
+
+\subsection{Discrétisation spatiale}
+
+Le domaine spatial est discrétisé à l’aide d’un maillage uniforme.  
+En 1D, la barre de longueur \(L\) est découpée en \(N_x\) points régulièrements espacés, avec un pas d'espace:
+\[
+\Delta x = \frac{L}{N_x - 1}.
+\]
+En 2D, la plaque est discrétisée selon les directions \(x\) et \(y\) avec le même pas d'espace \(\Delta x\), conduisant à un maillage cartésien régulier de taille \(N_x \times N_y\).
+Les dérivées secondes spatiales sont approchées par des différences finies centrées.
+
+\subsection{Discrétisation temporelle}
+
+L’intervalle de temps \([0,t_{\max}]\) est discrétisé en \(N_t\) pas de temps de taille
+\[
+\Delta t = \frac{t_{\max}}{N_t - 1}.
+\]
+La température est approchée à des instants discrets \( t^n = n \Delta t \).
+La solution numérique est notée \( u_i^n \) dans le cas unidimensionnel
+et \( u_{i,j}^n \) dans le cas bidimensionnel.
+
+
+\subsection{Schéma implicite}
+
+Un schéma implicite est utilisé pour l'approximation temporelle de l'équation de la chaleur. En une dimension, ce shéma s'écrit sous la forme :
+\[
+\frac{u_i^{n+1} - u_i^n}{\Delta t}
+= \alpha \frac{u_{i+1}^{n+1} - 2u_i^{n+1} + u_{i-1}^{n+1}}{(\Delta x)^2}
++ \frac{F_i}{\rho c}.
+\]
+Ce choix garantit la stabilité inconditionnelle du schéma, contrairement aux schémas explicites qui imposent une contrainte sévère sur le pas de temps.
+
+\subsection{Résolution en 1D : système tridiagonal}
+
+En une dimension, l’application du schéma implicite aux différences finies conduit,
+à chaque pas de temps, à un système linéaire tridiagonal de la forme :
+\[
+- \mu\, u_{i-1}^{n+1}
++ (1 + 2\mu)\, u_i^{n+1}
+- \mu\, u_{i+1}^{n+1}
+= u_i^n + \Delta t\, \frac{F_i}{\rho c},
+\]
+où le coefficient adimensionné
+\[
+\mu = \alpha \frac{\Delta t}{(\Delta x)^2}
+\]
+dépend de la diffusivité thermique du matériau.
+
+Ce système est résolu efficacement à l’aide de la méthode de Thomas, dont la
+complexité est linéaire par rapport au nombre de points du maillage.
+Cette approche permet d’obtenir une solution rapide et stable, même pour des pas
+de temps relativement grands.
+
+
+\subsection{Résolution en 2D : méthode itérative}
+
+En deux dimensions, le schéma implicite conduit à un système linéaire de grande taille.
+Pour un point intérieur \((i,j)\), l’équation discrète s’écrit :
+\[
+(1 + 4\mu)\, u_{i,j}^{n+1}
+- \mu \left(
+u_{i+1,j}^{n+1} + u_{i-1,j}^{n+1}
++ u_{i,j+1}^{n+1} + u_{i,j-1}^{n+1}
+\right)
+= u_{i,j}^n + \Delta t\, \frac{F_{i,j}}{\rho c}.
+\]
+
+Afin d’éviter l’assemblage et l’inversion explicite de la matrice associée,
+une méthode itérative de type Gauss--Seidel est utilisée.
+À chaque pas de temps, la solution est mise à jour de manière itérative
+en utilisant les valeurs les plus récentes disponibles jusqu’à convergence.
+
+Cette méthode est particulièrement adaptée à la structure régulière du maillage
+et permet de traiter efficacement le problème bidimensionnel.
+
+
+\subsection{Conditions aux limites et sources}
+
+Les conditions aux limites de Dirichlet et de Neumann sont intégrées directement dans le schéma numérique, en modifiant les équations associées aux points situés sur les bords du domaine.
+
+Les sources de chaleur sont ajoutées sous forme de termes explicites dans le second membre du schéma, conformément à la définition des fonctions \(F\) utilisées en 1D et en 2D.
+
+
+
+
+\section{Conception logicielle}
+
+Le projet a été conçu selon une approche modulaire et orientée objet, afin de séparer clairement les différentes responsabilités du programme. Cette organisation facilite la compréhension du code, sa maintenance et son évolution.
+
+La conception repose sur la distinction entre :
+
+\begin{itemize}
+    \item la modélisation physique (paramètres et matériaux),
+    \item la résolution numérique,
+    \item la définition des sources de chaleur,
+    \item la visualisation des résultats.
+\end{itemize}
+
+Chaque aspect est pris en charge par une ou plusieurs classes dédiées.
+
+\subsection{Choix de conception}
+
+
+Les principaux choix de conception sont les suivants :
+
+\begin{itemize}
+    \item séparation stricte entre calcul numérique et visualisation ;
+    \item encapsulation des données au sein de classes spécialisées ;
+    \item passage des dépendances par référence afin d’éviter des copies inutiles ;
+    \item utilisation de structures simples et lisibles pour les paramètres de simulation.
+\end{itemize}
+
+Cette approche permet d’assurer la cohérence du programme tout en limitant les interactions non désirées entre les différents modules.
+
+\subsection{Architecture générale du programme}
+
+L’architecture du programme s'articule autour de plusieurs familles de classes :
+\begin{itemize}
+  \item classes matériaux et de paramètres:\\
+  La classe Material regroupe les propriétés thermiques d’un matériau (conductivité, masse volumique, capacité thermique).\\
+  Les paramètres globaux de la simulation sont regroupés dans une structure dédiée.
+  \item classes de sources de chaleur:\\
+  Les classes Source1D et Source2D définissent les sources de chaleur internes appliquées respectivement à la barre et à la plaque.
+  \item classes de solveurs numériques:\\
+  Les classes Solver1D et Solver2D implémentent les méthodes numériques permettant de résoudre l’équation de la chaleur en une et deux dimensions.
+  \item classes de visualisation:\\
+  Les classes Viewer1D, ViewerCurve1D et Viewer2D assurent l’affichage des résultats à l’aide de la bibliothèque SDL.
+\end{itemize}
+
+Ainsi, cette organisation permet de modifier ou d’étendre une partie du code sans impacter l’ensemble du projet.
+
+\subsection{Diagramme UML}
+
+La figure suivante présente le diagramme UML de classes du projet, mettant en évidence les relations entre les différentes classes, ainsi que leurs attributs et méthodes principales.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{uml.png}
+  \caption{Diagramme UML des classes du projet}
+  \label{fig:uml}
+\end{figure}
+
+Pour générer ce diagramme à partir de notre code C++, nous avons utilisé hpp2planuml.\\
+
+Le diagramme UML permet notamment d’identifier :
+
+\begin{itemize}
+    \item les relations de dépendance entre les solveurs et les matériaux ;
+    \item l’utilisation des sources de chaleur par les solveurs ;
+    \item la séparation entre calcul et visualisation.
+\end{itemize}
+
+\subsection{Documentation du code}
+
+Afin de faciliter la compréhension, la maintenance et la réutilisation du code,
+une documentation automatique a été générée à l’aide de l’outil \texttt{Doxygen}.
+
+Les classes, méthodes et structures principales du projet sont commentées à l’aide
+de commentaires structurés compatibles avec Doxygen. Cette documentation permet
+d’obtenir une description claire des rôles, paramètres et valeurs de retour de
+chaque composant logiciel.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{doxygen.png}
+    \caption{Page principale de la documentation générée automatiquement avec Doxygen}
+    \label{fig:doxygen}
+\end{figure}
+
+
+
+
+\subsection{Description des classes principales}
+
+
+\subsubsection{Classe \texttt{Material}}
+
+\textbf{Rôle :}  
+La classe \texttt{Material} encapsule les propriétés thermiques d’un matériau.
+Elle regroupe la conductivité thermique, la masse volumique et la capacité
+thermique massique. Elle permet également de calculer la diffusivité thermique,
+paramètre clé pour l’étude de la propagation de la chaleur.
+
+\textbf{Constructeurs :}
+\begin{itemize}
+  \item Constructeur par défaut.
+  \item Constructeur avec paramètres permettant d’initialiser le nom du matériau
+  et ses propriétés thermiques.
+\end{itemize}
+
+\textbf{Méthodes principales :}
+\begin{itemize}
+  \item Accesseurs aux propriétés thermiques (\texttt{lambda}, \texttt{rho}, \texttt{c}).
+  \item \texttt{diffusivity()} : calcule et retourne la diffusivité thermique
+  du matériau.
+\end{itemize}
+
+\subsubsection{Classes \texttt{Solver1D} et \texttt{Solver2D}}
+
+\textbf{Rôle :}  
+Les classes \texttt{Solver1D} et \texttt{Solver2D} implémentent la résolution
+numérique de l’équation de la chaleur respectivement en une et deux dimensions.
+Elles sont responsables du calcul de l’évolution temporelle du champ de
+température.
+
+\textbf{Constructeurs :}
+\begin{itemize}
+  \item Constructeur prenant en argument les paramètres de simulation,
+  le matériau étudié, la source de chaleur et la température initiale.
+\end{itemize}
+
+\textbf{Méthodes principales :}
+\begin{itemize}
+  \item \texttt{step()} : effectue un pas de temps du schéma numérique.
+  \item \texttt{solution()} : permet d’accéder à la solution courante.
+\end{itemize}
+
+En une dimension, \texttt{Solver1D} repose sur la résolution d’un système linéaire
+tridiagonal à chaque pas de temps, résolu par la méthode de Thomas.
+En deux dimensions, \texttt{Solver2D} utilise une méthode itérative de type
+Gauss--Seidel.
+
+Ces classes sont indépendantes de toute visualisation et ne manipulent que
+des données numériques.
+
+\subsubsection{Classes \texttt{Source1D} et \texttt{Source2D}}
+
+\textbf{Rôle :}  
+Les classes \texttt{Source1D} et \texttt{Source2D} définissent les sources de
+chaleur internes appliquées respectivement à la barre et à la plaque.
+Elles permettent de centraliser la définition des sources et d’éviter leur
+duplication dans les solveurs.
+
+\textbf{Constructeurs :}
+\begin{itemize}
+  \item Constructeur prenant en argument les paramètres de simulation et
+  l’intensité de la source.
+\end{itemize}
+
+\textbf{Méthodes principales :}
+\begin{itemize}
+  \item Accès aux valeurs discrétisées de la source sur le maillage.
+\end{itemize}
+
+\subsubsection{Classes de visualisation}
+
+\textbf{Rôle :}  
+Les classes \texttt{Viewer1D}, \texttt{ViewerCurve1D} et \texttt{Viewer2D}
+assurent la visualisation des résultats numériques à l’aide de la bibliothèque
+SDL.
+
+\texttt{Viewer1D} permet d’afficher l’évolution de la température le long de la
+barre sous forme de bande colorée.
+\texttt{ViewerCurve1D} affiche le profil final de température sous forme de courbe
+en post-traitement.
+\texttt{Viewer2D} représente la température sur la plaque sous forme de carte de
+chaleur.
+
+\textbf{Constructeurs :}
+\begin{itemize}
+  \item Constructeurs permettant de définir les dimensions de la fenêtre et
+  la taille du maillage à afficher.
+\end{itemize}
+
+\textbf{Méthodes principales :}
+\begin{itemize}
+  \item \texttt{render()} : affiche le champ de température.
+  \item \texttt{handle\_events()} : gère les événements de fermeture de la fenêtre.
+\end{itemize}
+
+La séparation entre calcul et affichage garantit que les choix de visualisation n’influencent pas la résolution numérique.
+
+
+\section{Réalisation et implémentation}
+
+Cette section décrit la mise en œuvre concrète du projet, depuis l’organisation des fichiers jusqu’à l’implémentation des principales fonctionnalités numériques et graphiques.
+
+\subsection{Organisation du projet}
+
+Le projet est structuré en plusieurs fichiers sources et en-têtes (\texttt{.hpp} et \texttt{.cpp}), chaque classe étant définie dans un couple de fichiers distinct. Cette organisation facilite la lisibilité du code et permet une compilation modulaire.
+
+Les différentes composantes du projet sont réparties selon leur rôle :
+\begin{itemize}
+    \item fichiers liés à la résolution numérique ;
+    \item fichiers liés à la définition des sources et des matériaux ;
+    \item fichiers dédiés à la visualisation ;
+    \item fichiers utilitaires (paramètres, constantes, unités).
+\end{itemize}
+
+La compilation du projet est réalisée à l’aide du compilateur g++ et s’appuie sur la bibliothèque SDL pour la visualisation graphique.
+
+\subsection{Implémentation des solveurs numériques}
+
+Les solveurs numériques constituent le cœur du projet.
+
+En une dimension, la classe \texttt{Solver1D} implémente le schéma implicite décrit précédemment. À chaque pas de temps, un système linéaire tridiagonal est assemblé puis résolu à l’aide de la méthode de Thomas. Cette approche garantit une complexité linéaire et une bonne efficacité numérique.
+
+En deux dimensions, la classe \texttt{Solver2D} met en œuvre un schéma implicite résolu par une méthode itérative de type Gauss–Seidel. Cette méthode permet de traiter efficacement la taille importante du système linéaire sans avoir à stocker explicitement la matrice globale.
+
+\subsection{Sources et paramètres}
+
+Les sources de chaleur sont implémentées dans des classes dédiées (\texttt{Source1D} et \texttt{Source2D}). Elles sont construites à partir des paramètres de simulation et fournissent un accès direct aux valeurs discrétisées de la source sur le maillage.
+
+Les paramètres globaux de la simulation (taille du domaine, nombre de points, pas de temps, durée de la simulation) sont regroupés dans une structure unique, facilitant leur modification et leur utilisation cohérente dans l’ensemble du code.
+
+\subsection{Implémentaion de la visualisation}
+
+La visualisation des résultats est assurée à l’aide de la bibliothèque SDL.
+
+En une dimension, la température le long de la barre est représentée sous forme de bande colorée, dont la couleur dépend de la valeur locale de la température. Une visualisation sous forme de courbe est également proposée en post-traitement afin d’analyser le profil final de température.
+
+En deux dimensions, la température de la plaque est affichée sous forme de carte de chaleur (heatmap), permettant d’observer la diffusion thermique dans le plan.
+
+La gestion des événements SDL est réalisée de manière centralisée afin de garantir une fermeture correcte des fenêtres et un comportement stable de l’application.
+
+
+\section{Choix techniques, problèmes rencontrés et solutions}
+
+Au cours du développement du projet, plusieurs choix techniques ont été effectués afin de garantir la lisibilité et la stabilité du programme. Certaines difficultés techniques ont également été rencontrées, nécessitant des ajustements et des solutions adaptées.
+
+\subsection{Choix techniques}
+Le premier choix important concerne l’utilisation d’un schéma implicite pour la résolution de l’équation de la chaleur. Ce choix a été motivé par la stabilité inconditionnelle du schéma, permettant d’éviter les contraintes sévères sur le pas de temps imposées par les schémas explicites.
+
+Pour la visualisation des résultats, la bibliothèque SDL a été utilisée. Elle permet un affichage simple et efficace des champs de température sous forme d’animations, tout en restant légère et adaptée à un projet pédagogique.
+
+\subsection{Problèmes rencontrés}
+
+Plusieurs difficultés techniques ont été rencontrées au cours du développement :
+\begin{itemize}
+  \item gestion de la stabilité numérique et du choix des pas de temps,
+  \item séparation entre calcul et visualisation,
+  \item gestion des événements SDL,
+  \item réglage des échelles de visualisation,
+\end{itemize}
+
+\subsection{Solutions apportées}
+
+Pour garantir la stabilité du calcul, un schéma implicite a été retenu et implémenté avec des méthodes de résolution adaptées (méthode de Thomas en 1D et méthode de Gauss–Seidel en 2D).\\
+
+La séparation entre simulation et visualisation a été renforcée en distinguant clairement les phases de calcul, d’animation et de post-traitement. Cette approche permet d’éviter les interférences entre le calcul numérique et l’affichage graphique.\\
+
+La gestion des événements SDL a été centralisée afin d’assurer une fermeture correcte des fenêtres et un arrêt propre du programme lorsque l’utilisateur le demande.\\
+
+
+\section{Résultats et analyse}
+
+Cette section présente les résultats obtenus à l’issue des simulations numériques en une et deux dimensions. Les visualisations permettent d’analyser qualitativement l’évolution de la température et de comparer l’influence des propriétés thermiques des différents matériaux étudiés.
+
+\subsection{Résultats pour la barre 1D}
+
+Dans le cas de la barre unidimensionnelle, l’animation met en évidence la diffusion progressive de la chaleur à partir des zones où la source est appliquée. Deux zones de température élevée apparaissent initialement aux emplacements correspondant aux sources internes.
+
+Au cours du temps, la chaleur se diffuse vers le reste de la barre, entraînant un lissage progressif du profil de température. La condition de bord isolée limite les échanges thermiques à une extrémité, tandis que la condition de température imposée fixe la valeur de la température à l’autre extrémité.
+
+La courbe finale \(u(x)\), affichée en post-traitement, permet d’observer précisément le profil de température atteint à la fin de la simulation.
+
+
+\subsubsection{Cuivre}
+On observe une evolution de la température entre l'instant initial et l'instant final.
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{barre_cuivre_debut.png}
+        \caption{(a) Début de la simulation}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{barre_cuivre_fin.png}
+        \caption{(b) Fin de la simulation}
+    \end{minipage}
+    \caption{Évolution de la température dans la barre 1D en cuivre}
+    \label{fig:barre_cuivre}
+\end{figure}
+
+On met cette évolution d'avantage en évidence avec le graphique suivant:
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{graphe_cuivre.png}
+  \caption{Graphique cuivre}
+  \label{fig: }
+\end{figure}
+
+Ainsi, on voit que le cuivre est un matériel conducteur. En effet, la courbe est légérement évasé, ce qui signifie que la température à proximité de la source augmente. On remarque que la source à gauche ($t_{\max} f^2$) est en effet bien plus chaude que la source à droite ($0.75\, t_{\max} f^2$).
+
+\subsubsection{Fer}
+
+On observe une evolution de la température entre l'instant initial et l'instant final.
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{barre_fer_debut.png}
+        \caption{(a) Début de la simulation}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{barre_fer_fin.png}
+        \caption{(b) Fin de la simulation}
+    \end{minipage}
+    \caption{Évolution de la température dans la barre 1D en fer}
+    \label{fig:barre_fer}
+\end{figure}
+
+On met cette évolution d'avantage en évidence avec le graphique suivant:
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{graphe_fer.png}
+  \caption{Graphique fer}
+  \label{fig: }
+\end{figure}
+
+Ainsi, on voit que le fer est un matériel conducteur. En effet, la courbe est légérement évasé, ce qui signifie que la température à proxitié de la source augmente. On remarque que la source à gauche ($t_{\max} f^2$) est en effet bien plus chaude que la source à droite ($0.75\, t_{\max} f^2$).
+
+\subsubsection{Verre}
+
+La figure~\ref{fig:barre_verre} présente l’évolution de la température
+dans la barre unidimensionnelle pour le verre.
+En raison de sa diffusivité thermique modérée, la chaleur se propage
+plus lentement que dans le cuivre, mais plus rapidement que dans un
+matériau fortement isolant.
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{barre1D_verre_debut.png}
+        \caption{(a) Début de la simulation}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{barre1D_verre_fin.png}
+        \caption{(b) Fin de la simulation}
+    \end{minipage}
+    \caption{Évolution de la température dans la barre 1D en verre}
+    \label{fig:barre_verre}
+\end{figure}
+
+
+Au début de la simulation, les zones de source apparaissent clairement
+sous forme de bandes plus chaudes.
+Au cours du temps, la chaleur se diffuse progressivement vers le reste
+de la barre, conduisant à un lissage du profil de température.
+Comparé au cuivre, la diffusion est plus lente, ce qui est cohérent
+avec la diffusivité thermique plus faible du verre.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{graphe_verre_1D.png}
+    \caption{Profil final de température $u(x)$ dans la barre 1D – Verre}
+    \label{fig:graphe_verre_1D}
+\end{figure}
+
+La figure~\ref{fig:graphe_verre_1D} représente le profil final de
+température $u(x)$ le long de la barre.
+
+On observe deux maxima de température correspondant aux zones où la
+source de chaleur est appliquée. La hauteur des bosses indique la
+température maximale atteinte localement, tandis que leur largeur
+traduit la diffusion de la chaleur dans le matériau.
+
+Dans le cas du verre, la diffusion thermique est modérée :
+les gradients de température restent marqués à proximité des sources.
+Ce comportement est cohérent avec la diffusivité thermique du verre,
+intermédiaire entre celle des matériaux fortement conducteurs
+(comme le cuivre) et celle des matériaux isolants
+(comme le polystyrène).
+
+
+\subsubsection{Polystyrène}
+
+Les figures~\ref{fig:poly1d} présentent l’évolution de la température dans la
+barre 1D pour le polystyrène, respectivement au début et à la fin de la
+simulation.
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{barre1D_polyst_debut.png}
+        \caption{(a) Début de la simulation}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{barre1D_polyst_fin.png}
+        \caption{(b) Fin de la simulation}
+    \end{minipage}
+    \caption{Barre 1D – Polystyrène}
+    \label{fig:poly1d}
+\end{figure}
+
+Le polystyrène est un matériau fortement isolant, caractérisé par une très
+faible diffusivité thermique. Dès le début de la simulation, les zones
+correspondant aux sources de chaleur apparaissent clairement, tandis que le
+reste de la barre demeure proche de la température initiale.
+
+Au cours du temps, la diffusion de la chaleur reste très limitée. Même à la
+fin de la simulation, les régions chauffées demeurent fortement localisées
+autour des sources, et la température du reste de la barre évolue très peu.
+Ce comportement illustre le caractère isolant du polystyrène, qui empêche une
+propagation efficace de la chaleur dans le matériau.
+
+
+La figure~\ref{fig:poly1d_graphe} représente le profil final de température
+$u(x)$ le long de la barre.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{graphe_polyst_1D.png}
+    \caption{Profil final de température $u(x)$ – Polystyrène}
+    \label{fig:poly1d_graphe}
+\end{figure}
+
+Le profil final présente deux pics de température très marqués au niveau des
+zones de source. La faible largeur de ces pics confirme la faible diffusion
+thermique du polystyrène. Contrairement aux matériaux plus conducteurs, la
+température ne s’homogénéise pas dans la barre, même après un temps de
+simulation important.
+
+
+
+\subsection{Résultats pour la plaque 2D}
+
+Pour la plaque bidimensionnelle, la visualisation sous forme de carte de chaleur met en évidence la propagation de la température à partir des zones de source localisées. Les régions chauffées apparaissent clairement sur la heatmap et leur influence s’étend progressivement au reste de la plaque.
+
+La symétrie des sources et des conditions aux limites se traduit par une distribution spatiale cohérente de la température. La diffusion est plus rapide dans les zones proches des sources, avant de s’homogénéiser progressivement dans l’ensemble du domaine.
+
+\subsubsection{Observation pour le cuivre}
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{plaque_cuivre_debut.png}
+        \caption{(a) Début de la simulation}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{plaque_cuivre_fin.png}
+        \caption{(b) Fin de la simulation}
+    \end{minipage}
+    \caption{Évolution de la température dans la plaque 2D en cuivre}
+    \label{fig:plaque_cuivre}
+\end{figure}
+
+On observe que la température augmente aussi avec le temps. On remarque les bords sont légèrement flou ce qui est synonyme d'un matériaux conducteur. La température à proximité de la source augmente.
+
+
+\subsubsection{Observation pour le fer}
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{plaque_fer_debut.png}
+        \caption{(a) Début de la simulation}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{plaque_fer_fin.png}
+        \caption{(b) Fin de la simulation}
+    \end{minipage}
+    \caption{Évolution de la température dans la plaque 2D en fer}
+    \label{fig:plaque_fer}
+\end{figure}
+
+On observe aussi que la température augmente avec le temps. On remarque les bords sont légèrement flou ce qui est synonyme d'un matériaux conducteur. La température à proximité de la source augmente.
+
+\subsubsection{Verre}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{plaque2D_verre_debut.png}
+        \caption{(a) Début de la simulation}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{plaque2D_verre_fin.png}
+        \caption{(b) Fin de la simulation}
+    \end{minipage}
+    \caption{Évolution de la température dans la plaque 2D en verre}
+    \label{fig:plaque_verre}
+\end{figure}
+
+La figure~\ref{fig:plaque_verre} présente l’évolution de la température dans la
+plaque 2D en verre. Les quatre zones correspondant aux sources de chaleur
+apparaissent nettement au début de la simulation. En raison de la diffusivité
+thermique modérée du verre, la propagation de la chaleur reste relativement
+localisée autour des sources, et l’homogénéisation du champ de température est
+plus lente que pour un matériau fortement conducteur comme le cuivre.
+
+\subsubsection{Polystyrène}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{plaque2D_polyst_debut.png}
+        \caption{(a) Début de la simulation}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{plaque2D_polyst_fin.png}
+        \caption{(b) Fin de la simulation}
+    \end{minipage}
+    \caption{Évolution de la température dans la plaque 2D en polystyrène}
+    \label{fig:plaque_polyst}
+\end{figure}
+
+La figure~\ref{fig:plaque_polyst} illustre l’évolution de la température dans la
+plaque 2D en polystyrène. En raison de la très faible diffusivité thermique de ce
+matériau, la chaleur reste fortement concentrée dans les zones de source.
+La propagation thermique vers le reste de la plaque est limitée, ce qui conduit
+à des gradients de température marqués même à la fin de la simulation.
+
+
+\subsection{Influence du matériau}
+
+La comparaison des résultats obtenus pour différents matériaux met en évidence le rôle fondamental de la diffusivité thermique.
+
+Pour un matériau fortement conducteur, comme le cuivre, la chaleur se propage rapidement dans le domaine, conduisant à une distribution de température plus homogène. À l’inverse, pour un matériau isolant tel que le polystyrène, la diffusion est plus lente et les gradients de température restent plus marqués à proximité des sources.
+
+Ces observations sont cohérentes avec les propriétés physiques des matériaux et confirment la validité du modèle et de la méthode numérique employée.
+
+\section{Conclusion et perspectives}
+
+Ce projet a permis de mettre en œuvre une simulation numérique complète de l’équation de la chaleur en une et deux dimensions. À travers l’utilisation d’un schéma aux différences finies implicite, une résolution stable a pu être obtenue pour différentes géométries et plusieurs matériaux.
+
+La structuration du programme en classes distinctes a facilité la séparation entre le modèle physique, la résolution numérique et la visualisation des résultats. L’utilisation du langage C++ et de la programmation orientée objet a permis d’obtenir un code modulaire, lisible et facilement extensible. La visualisation à l’aide de la bibliothèque SDL a constitué un outil efficace pour analyser qualitativement la diffusion thermique dans les domaines étudiés.
+
+Les résultats obtenus sont cohérents avec les attentes physiques. La comparaison entre différents matériaux met en évidence l’influence majeure de la diffusivité thermique sur la propagation de la chaleur, confirmant la pertinence du modèle et de la méthode numérique employés.
+
+Plusieurs pistes d’amélioration peuvent être envisagées. Il serait possible d’introduire des conditions aux limites plus complexes, des géométries non régulières ou encore des schémas numériques d’ordre supérieur.
+
+
+
+
+\end{document}
+
+
